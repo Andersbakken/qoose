@@ -4,7 +4,7 @@ class Chooser : public QWidget
 {
 public:
     Chooser(const QList<QByteArray> &choices, const QByteArray &delimiter)
-        : QWidget(0), mCur(0)
+        : QWidget(0), mCur(0), mWasActive(false)
     {
         QPalette p = palette();
         p.setBrush(backgroundRole(), Qt::black);
@@ -35,18 +35,27 @@ public:
         setFixedSize(qMax(400, widest + 15), h + 15);
     }
 
+    // Close when the user moves away from the chooser. Only once it has
+    // actually been active: on Wayland the window maps inactive and the
+    // compositor activates it a moment later, so an early "not active"
+    // must not close it.
     void changeEvent(QEvent *e) override
     {
         QWidget::changeEvent(e);
-        if (e->type() == QEvent::ActivationChange && !isActiveWindow()) {
-            close();
+        if (e->type() == QEvent::ActivationChange) {
+            if (isActiveWindow()) {
+                mWasActive = true;
+            } else if (mWasActive) {
+                close();
+            }
         }
     }
 
     void focusOutEvent(QFocusEvent *e) override
     {
         QWidget::focusOutEvent(e);
-        close();
+        if (mWasActive)
+            close();
     }
 
     void paintEvent(QPaintEvent *e) override
@@ -176,6 +185,7 @@ private:
     QList<QByteArray> mChoices;
     QList<QByteArray> mData;
     int mCur;
+    bool mWasActive;
 };
 
 int main(int argc, char **argv)
